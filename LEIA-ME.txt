@@ -1,0 +1,12 @@
+HORIZONTE LIVRE — pacote instalável (PWA)
+
+Este pacote prepara o protótipo como um Progressive Web App.
+Para instalar no Android:
+1. Publique TODO o conteúdo desta pasta em um endereço HTTPS (por exemplo, um serviço de hospedagem estática).
+2. Abra o endereço no Chrome do Android.
+3. Toque no menu ⋮ e escolha "Instalar app" ou "Adicionar à tela inicial".
+
+Importante:
+- Não é um APK; é um aplicativo web instalável pelo navegador.
+- A instalação PWA exige hospedagem HTTPS (ou localhost); abrir index.html diretamente como arquivo não habilita a instalação.
+- Este protótipo ainda não tem multiplayer, loja, trânsito inteligente ou gráficos 3D completos.

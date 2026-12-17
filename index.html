@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Horizonte Livre — Protótipo</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#17232a;color:#fff;font-family:system-ui,Arial}
+canvas{display:block;width:100vw;height:100vh;background:#6b9c65}
+#hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+.pill{background:#101820d9;border:1px solid #ffffff30;border-radius:14px;padding:8px 12px;font-size:13px;box-shadow:0 3px 12px #0005}
+#hint{position:fixed;left:50%;top:64px;transform:translateX(-50%);background:#101820d9;padding:7px 12px;border-radius:12px;font-size:12px;text-align:center;max-width:90vw}
+#controls{position:fixed;bottom:18px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:end;pointer-events:none}
+.pad{display:grid;grid-template-columns:52px 52px 52px;grid-template-rows:52px 52px;gap:5px;pointer-events:auto}
+button{border:1px solid #ffffff55;background:#14202bd9;color:white;border-radius:14px;font-size:20px;font-weight:700;touch-action:none;box-shadow:0 3px 10px #0006}
+.pad button{width:52px;height:52px}.up{grid-column:2}.left{grid-column:1;grid-row:2}.down{grid-column:2;grid-row:2}.right{grid-column:3;grid-row:2}
+.actions{display:flex;gap:9px;pointer-events:auto}.actions button{width:68px;height:68px;font-size:12px}
+#menu{position:fixed;inset:0;background:linear-gradient(#08131ddd,#08131dbb);display:flex;align-items:center;justify-content:center;padding:20px}
+.panel{max-width:440px;width:100%;background:#172631;border:1px solid #ffffff35;border-radius:22px;padding:24px;box-shadow:0 15px 50px #0008}
+h1{margin:0 0 8px;font-size:28px}.muted{color:#c3d1d9;line-height:1.45;font-size:14px}
+#start{margin-top:18px;width:100%;height:52px;background:#1f9d68;font-size:16px}
+.small{font-size:12px;color:#b8c7ce;margin-top:12px}
+@media(min-width:800px){#controls{opacity:.8}.pad button{width:58px;height:58px}}
+</style>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#17232a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud"><div class="pill" id="speed">0 km/h</div><div class="pill" id="area">BAIRRO CENTRAL</div><div class="pill" id="cash">R$ 500</div></div>
+<div id="hint">Explore a cidade, encontre os pontos brilhantes e dirija livremente.</div>
+<div id="controls">
+ <div class="pad"><button class="up" data-key="up">▲</button><button class="left" data-key="left">◀</button><button class="down" data-key="down">▼</button><button class="right" data-key="right">▶</button></div>
+ <div class="actions"><button id="brake">FREIO</button><button id="boost">TURBO</button></div>
+</div>
+<div id="menu"><div class="panel"><h1>HORIZONTE LIVRE</h1><p class="muted">Uma cidade aberta para explorar. Dirija pelas ruas, atravesse bairros, descubra lugares e complete pequenas atividades. Este é o primeiro protótipo jogável — ainda não é um aplicativo multiplayer nem um jogo 3D completo.</p><p class="muted"><b>Como jogar:</b> use as setas na tela ou WASD / setas do teclado. Freio reduz a velocidade; turbo dá um impulso.</p><button id="start">ENTRAR NA CIDADE</button><div class="small">Dica: no celular, abra este arquivo no navegador em modo paisagem.</div></div></div>
+<script>
+(()=>{
+const c=document.getElementById('game'),ctx=c.getContext('2d');let W,H,dpr=1;
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*dpr;c.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',resize);resize();
+const keys={up:false,down:false,left:false,right:false,brake:false,boost:false};
+document.querySelectorAll('[data-key]').forEach(b=>{let k=b.dataset.key;['pointerdown'].forEach(ev=>b.addEventListener(ev,e=>{e.preventDefault();keys[k]=true}));['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
+for(const [id,k] of [['brake','brake'],['boost','boost']]){let b=document.getElementById(id);b.onpointerdown=e=>{e.preventDefault();keys[k]=true};b.onpointerup=b.onpointercancel=b.onpointerleave=()=>keys[k]=false}
+addEventListener('keydown',e=>{let m={w:'up',ArrowUp:'up',s:'down',ArrowDown:'down',a:'left',ArrowLeft:'left',d:'right',ArrowRight:'right',Shift:'boost', ' ':'brake'};if(m[e.key]){keys[m[e.key]]=true;e.preventDefault()}});addEventListener('keyup',e=>{let m={w:'up',ArrowUp:'up',s:'down',ArrowDown:'down',a:'left',ArrowLeft:'left',d:'right',ArrowRight:'right',Shift:'boost',' ':'brake'};if(m[e.key])keys[m[e.key]]=false});
+let car={x:0,y:0,a:-Math.PI/2,v:0},cash=500,found=0,started=false;
+const tile=260,road=82,buildings=[];
+for(let gx=-12;gx<=12;gx++)for(let gy=-12;gy<=12;gy++){let seed=Math.abs((gx*928371+gy*1237)*7919)%1000;if(seed%5!==0){let w=90+(seed%70),h=90+((seed*7)%70);buildings.push({x:gx*tile+95,y:gy*tile+95,w,h,col:['#c8b99d','#b6c1c5','#d6a77d','#a9b9a1'][seed%4]})}}
+const spots=[];for(let i=0;i<22;i++){let a=i*2.399, r=400+(i%5)*240;spots.push({x:Math.cos(a)*r,y:Math.sin(a)*r,got:false})}
+function world(){ctx.fillStyle='#6b9c65';ctx.fillRect(0,0,W,H);ctx.save();ctx.translate(W/2-car.x,H/2-car.y);
+ // street grid
+ ctx.fillStyle='#454d52';for(let i=-14;i<=14;i++){ctx.fillRect(i*tile-road/2,-4000,road,8000);ctx.fillRect(-4000,i*tile-road/2,8000,road)}
+ ctx.strokeStyle='#d8d1a0';ctx.lineWidth=2;ctx.setLineDash([18,18]);for(let i=-14;i<=14;i++){ctx.beginPath();ctx.moveTo(i*tile, -4000);ctx.lineTo(i*tile,4000);ctx.stroke();ctx.beginPath();ctx.moveTo(-4000,i*tile);ctx.lineTo(4000,i*tile);ctx.stroke()}ctx.setLineDash([]);
+ // park patches
+ for(let gx=-10;gx<=10;gx++)for(let gy=-10;gy<=10;gy++)if((gx*13+gy*7)%11===0){ctx.fillStyle='#548c54';ctx.fillRect(gx*tile+95,gy*tile+95,145,145)}
+ buildings.forEach(b=>{ctx.fillStyle='#0003';ctx.fillRect(b.x+7,b.y+8,b.w,b.h);ctx.fillStyle=b.col;ctx.fillRect(b.x,b.y,b.w,b.h);ctx.fillStyle='#ffffff24';ctx.fillRect(b.x+8,b.y+8,b.w-16,8);ctx.fillStyle='#66777b';for(let x=b.x+18;x<b.x+b.w-10;x+=27)for(let y=b.y+25;y<b.y+b.h-10;y+=30)ctx.fillRect(x,y,10,12)});
+ spots.forEach(s=>{if(!s.got){ctx.beginPath();ctx.fillStyle='#ffe66d';ctx.shadowColor='#ffe66d';ctx.shadowBlur=20;ctx.arc(s.x,s.y,12,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='#fff';ctx.font='12px sans-serif';ctx.fillText('★',s.x-4,s.y+4)}});
+ ctx.restore()}
+function drawCar(){ctx.save();ctx.translate(W/2,H/2);ctx.rotate(car.a);ctx.fillStyle='#0006';ctx.fillRect(-13,-21,32,48);ctx.fillStyle='#e83d48';ctx.beginPath();ctx.roundRect(-12,-22,24,44,7);ctx.fill();ctx.fillStyle='#b9e5ef';ctx.fillRect(-8,-13,16,10);ctx.fillStyle='#27333a';ctx.fillRect(-9,8,18,8);ctx.fillStyle='#fff4bd';ctx.fillRect(-9,-21,5,4);ctx.fillRect(4,-21,5,4);ctx.restore()}
+function update(){if(!started)return;let accel=keys.up?.18:keys.down?-.13:0;car.v+=accel;if(keys.brake)car.v*=.91;if(keys.boost)car.v+=.11;car.v*=.985;car.v=Math.max(-3.2,Math.min(keys.boost?8:5.3,car.v));if(keys.left)car.a-=.045*(.4+Math.abs(car.v)/4);if(keys.right)car.a+=.045*(.4+Math.abs(car.v)/4);car.x+=Math.cos(car.a)*car.v;car.y+=Math.sin(car.a)*car.v;
+ // simple collision with buildings
+ for(const b of buildings){if(car.x>b.x-15&&car.x<b.x+b.w+15&&car.y>b.y-15&&car.y<b.y+b.h+15){car.x-=Math.cos(car.a)*car.v;car.y-=Math.sin(car.a)*car.v;car.v*=-.25}}
+ spots.forEach(s=>{if(!s.got&&Math.hypot(car.x-s.x,car.y-s.y)<35){s.got=true;cash+=100;found++;document.getElementById('cash').textContent='R$ '+cash;document.getElementById('hint').textContent='Ponto descoberto! +R$ 100 — continue explorando.'}});
+ document.getElementById('speed').textContent=Math.round(Math.abs(car.v)*22)+' km/h';
+ let dist=Math.hypot(car.x,car.y);document.getElementById('area').textContent=dist<650?'BAIRRO CENTRAL':dist<1450?'ZONA RESIDENCIAL':'REGIÃO DO HORIZONTE';
+}
+function loop(){update();world();drawCar();requestAnimationFrame(loop)}loop();
+document.getElementById('start').onclick=()=>{started=true;document.getElementById('menu').style.display='none'};
+})();
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+</body></html>
